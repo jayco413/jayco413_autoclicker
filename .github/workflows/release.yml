@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Validate tag and resolve version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$') {
+            throw "Tag '$env:TAG' is not a semantic version tag like v1.2.3 or v1.2.3-beta.1."
+          }
+          git merge-base --is-ancestor "$env:GITHUB_SHA" origin/master
+          if ($LASTEXITCODE -ne 0) { throw "Tag '$env:TAG' does not point at a commit on master." }
+          $version = $env:TAG.Substring(1)
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "file_version=$($Matches[1]).$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_OUTPUT
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $lines = @(Get-Content CHANGELOG.md)
+          $start = [array]::FindIndex($lines, [Predicate[string]]{ param($l) $l -match "^## \[$([regex]::Escape($env:VERSION))\]" })
+          if ($start -lt 0) { throw "CHANGELOG.md has no '## [$env:VERSION]' section." }
+          $notes = foreach ($line in $lines[($start + 1)..($lines.Count - 1)]) {
+            if ($line -match '^## \[') { break }
+            if ($line -notmatch '^\[[^\]]+\]: ') { $line }
+          }
+          if (-not ($notes -join '').Trim()) { throw "CHANGELOG.md section for $env:VERSION is empty." }
+          $notes | Out-File notes.md -Encoding utf8
+      - name: Test
+        run: dotnet test AutoClicker.slnx -c Release
+      - name: Publish self-contained win-x64
+        run: >
+          dotnet publish AutoClicker/AutoClicker.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:FileVersion=${{ steps.version.outputs.file_version }}
+          -o publish
+      - name: Package zip
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          Copy-Item LICENSE, README.md, CHANGELOG.md publish/
+          $zip = "AutoClicker-$env:VERSION-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          # LF line ending so `sha256sum -c` also works on Linux/macOS/Git Bash.
+          [IO.File]::WriteAllText("$PWD/$zip.sha256", (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  $zip`n")
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $zip = "AutoClicker-$env:VERSION-win-x64.zip"
+          $flags = @('--title', "AutoClicker $env:VERSION", '--notes-file', 'notes.md', '--verify-tag')
+          if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:TAG $zip "$zip.sha256" @flags

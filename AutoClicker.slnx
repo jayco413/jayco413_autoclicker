@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/Guidelines/">
+    <File Path="AGENTS.md" />
+  </Folder>
+  <Folder Name="/Pipelines/">
+    <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/release.yml" />
+    <File Path="tools/Test-Portability.ps1" />
+  </Folder>
+  <Project Path="AutoClicker/AutoClicker.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/AutoClicker.Tests/AutoClicker.Tests.csproj" />
+  </Folder>
+</Solution>
