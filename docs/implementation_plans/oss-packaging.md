@@ -45,7 +45,7 @@ history secret scan, OSS community files, CI, a self-contained win-x64 release w
 - [x] [Model: anthropic/claude-opus-5-5] Contact points use GitHub private reporting instead of a personal email.
 - [x] [Model: anthropic/claude-opus-5-5] Flip public; enable secret scanning, push protection, Dependabot alerts, private vulnerability reporting.
 - [x] [Model: anthropic/claude-opus-5-5] Republish with a fresh single-commit history (owner decision: the first portability script in the old history named maintainer-specific identifiers). Full history, PR and release exports archived privately; the GitHub repository was deleted and recreated under the same name. PR numbers above refer to the archived history.
-- [ ] [Model: anthropic/claude-opus-5-5] Re-tag `v1.0.0` on the new `master` so the release workflow rebuilds the release; flip public again and restore the security settings.
+- [x] [Model: anthropic/claude-opus-5-5] Independent review of #1 and the release-workflow follow-up #4 (tag must match `<Version>`, idempotent release); release #5, sync-back #6; gitleaks, author and portability checks on every commit; flipped public again with the security settings restored; `v1.0.0` re-tagged on the new `master`, release run 49036926937 rebuilt the release (zip checksum verified).
 
 ## Code paths and validation
 
